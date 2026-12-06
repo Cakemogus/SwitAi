@@ -21,8 +21,9 @@ STATE_FILE = os.path.join(DATA_DIR, "state.json")
 
 _PERSISTED = (
     "bans", "mutes", "warns", "interpol", "known_users",
-    "filter_enabled", "bot_stopped", "bot_mode", "pvp_disabled",
+    "filter_enabled", "bot_stopped", "bot_mode", "pvp_disabled", "photo_chats",
 )
+_SETS = ("pvp_disabled", "photo_chats")
 
 
 class State:
@@ -38,6 +39,7 @@ class State:
         self.bot_stopped = False
         self.bot_mode = "normal"
         self.pvp_disabled = set()
+        self.photo_chats = set()   # чаты, где включён режим «общение фотками»
         # --- только в памяти ---
         self.admin_mode = set()   # chat_id, где админ включил /menu
         self.bot_chain = {}       # {chat_id: счётчик цепочки ботов}
@@ -58,7 +60,7 @@ class State:
         for name in _PERSISTED:
             if name in data:
                 value = data[name]
-                setattr(self, name, set(value) if name == "pvp_disabled" else value)
+                setattr(self, name, set(value) if name in _SETS else value)
 
     def save(self):
         with self._lock:

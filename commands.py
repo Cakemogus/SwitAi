@@ -198,6 +198,7 @@ async def menu_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/say · /del · /interpol\n"
         "/savechat · /saychat · /listchats · /removechat\n"
         "/stoppvp · /startpvp\n"
+        "/photomode on|off — режим «общение только фотками»\n"
         "/exit_admin — выйти",
     )
 
@@ -568,6 +569,26 @@ async def start_pvp_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     S.pvp_disabled.discard(update.effective_message.chat.id)
     S.save()
     await update.effective_message.reply_text("✅ Пинг-понг с ботами разрешён.")
+
+
+@admin_only
+async def photomode_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    msg = update.effective_message
+    chat_id = msg.chat.id
+    arg = (context.args[0].lower() if context.args else "")
+    if arg in ("on", "1", "вкл"):
+        enable = True
+    elif arg in ("off", "0", "выкл"):
+        enable = False
+    else:
+        enable = chat_id not in S.photo_chats   # без аргумента — переключаем
+    if enable:
+        S.photo_chats.add(chat_id)
+        await msg.reply_text("📷 Режим фоток включён: отвечаю картинками из Википедии. Выключить: /photomode off")
+    else:
+        S.photo_chats.discard(chat_id)
+        await msg.reply_text("✅ Режим фоток выключен, снова говорю словами.")
+    S.save()
 
 
 # Алиасы со старыми именами

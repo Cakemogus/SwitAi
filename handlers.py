@@ -21,6 +21,7 @@ from telegram.constants import ChatAction
 from telegram.ext import ContextTypes
 
 import llm
+import photomode
 from config import ADMIN_ID, ADMIN_USERNAME, COOLDOWN_SECONDS, GEMINI_MODEL, GROQ_MODEL, MAX_PROMPT_LENGTH
 from history import add_to_history, get_context
 from jokes import DARK_JOKES, SWISS_EASTER_EGGS
@@ -345,6 +346,34 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
         S.verdicts[verdict_key] = topic
         await msg.reply_text(f"📝 Хотите получить вердикт по теме: {topic}?\n\nНапишите «да» или «нет».")
+        return
+
+    # === РЕЖИМ «ОБЩЕНИЕ ФОТКАМИ»: в ответ на любой текст — фотка из Википедии ===
+    if chat.id in S.photo_chats:
+        query = photomode.make_query(text)
+        if not query:
+            return
+        if is_forbidden_content_query(query):
+            S.add_interpol(user.id, username)
+            await msg.reply_text("🚨 Поиск отменён. Это незаконно.")
+            return
+        if S.filter_enabled and not admin and contains_mate(query):
+            await msg.reply_text("🚨 Давай без оскорблений. Я швейцарский ИИ, а не помойка.")
+            return
+        try:
+            await context.bot.send_chat_action(chat.id, ChatAction.UPLOAD_PHOTO)
+        except Exception:
+            pass
+        found = await photomode.find_photo(query)
+        if not found:
+            await msg.reply_text("🤷 Фотки на это не нашёл. Попробуй другое слово.")
+            return
+        data, caption = found
+        try:
+            await msg.reply_photo(photo=data, caption=caption)
+        except Exception:
+            log.exception("Ошибка отправки фотки")
+            await msg.reply_text("❌ Нашёл фотку, но не смог отправить.")
         return
 
     # === ОБРАЩЕНИЕ ПО ИМЕНИ «СВИТ» ===

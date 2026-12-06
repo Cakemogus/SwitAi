@@ -85,6 +85,7 @@ COMMANDS = {
     "savechat": c.save_chat_command, "saychat": c.say_chat_command,
     "listchats": c.list_chats_command, "removechat": c.remove_chat_command,
     "stoppvp": c.stop_pvp_command, "startpvp": c.start_pvp_command,
+    "photomode": c.photomode_command,
 }
 
 
