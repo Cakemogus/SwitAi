@@ -173,7 +173,7 @@ async def ask_switai(
 
     temperature = 0.9 if aggro_on else (0.3 if S.bot_mode == "expert" else 0.5)
     try:
-        result = await llm.chat(messages, temperature=temperature)
+        result = await llm.chat(messages, temperature=temperature, aggro=aggro_on)
     except llm.LLMError:
         return "❌ SwitAI временно в шоке: все нейросети молчат. Попробуй чуть позже."
 

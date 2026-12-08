@@ -38,6 +38,10 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 # Название модели вынесено в переменную: если Google её переименует — меняешь на хостинге, код не трогаешь.
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 
+# === GEMINI ТОЛЬКО ДЛЯ АГРЕССИВНОГО РЕЖИМА (/aggro) ===
+GEMINI_KEY_AGRO = os.getenv("GEMINI_KEY_AGRO")
+GEMINI_AGRO_MODEL = os.getenv("GEMINI_AGRO_MODEL", "gemini-3.5-flash-lite")
+
 # === OLLAMA (ВЕБ-ПОИСК) ===
 OLLAMA_API_KEYS = [os.getenv("OLLAMA_API_KEY_1"), os.getenv("OLLAMA_API_KEY_2")]
 OLLAMA_API_KEYS = [k for k in OLLAMA_API_KEYS if k]

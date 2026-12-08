@@ -16,7 +16,7 @@ from urllib.parse import quote
 import httpx
 
 from config import (
-    GEMINI_API_KEY, GEMINI_MODEL, GROQ_API_KEYS, GROQ_MODEL, GROQ_URL,
+    GEMINI_AGRO_MODEL, GEMINI_API_KEY, GEMINI_KEY_AGRO, GEMINI_MODEL, GROQ_API_KEYS, GROQ_MODEL, GROQ_URL,
     HF_IMAGE_URL, HF_TOKEN, OLLAMA_API_KEYS,
 )
 
@@ -124,8 +124,50 @@ async def _ask_gemini(messages, temperature):
     return None
 
 
-async def chat(messages, temperature: float = 0.4) -> str:
-    """Groq (все ключи по кругу) -> Gemini. Бросает LLMError, если все упали."""
+_SAFETY_AGRO = [
+    {"category": c, "threshold": "BLOCK_NONE"}
+    for c in (
+        "HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH",
+        "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT",
+    )
+]
+
+
+async def _ask_gemini_agro(messages, temperature):
+    """Gemini со своим ключом GEMINI_KEY_AGRO — только для агрессивного режима."""
+    if not GEMINI_KEY_AGRO:
+        return None
+    system, contents = _to_gemini(messages)
+    body = {
+        "contents": contents,
+        "generationConfig": {"temperature": temperature, "maxOutputTokens": 400},
+        "safetySettings": _SAFETY_AGRO,
+    }
+    if system:
+        body["system_instruction"] = {"parts": [{"text": system}]}
+    url = _gemini_url().replace(GEMINI_MODEL, GEMINI_AGRO_MODEL)
+    try:
+        resp = await client().post(url, params={"key": GEMINI_KEY_AGRO}, json=body)
+        if resp.status_code == 200:
+            parts = (resp.json().get("candidates") or [{}])[0].get("content", {}).get("parts") or []
+            text = "".join(p.get("text", "") for p in parts)
+            if text.strip():
+                return _clean(text)
+            log.warning("Gemini (agro) вернул пусто")
+        else:
+            log.warning("Gemini (agro) статус %s", resp.status_code)
+    except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
+        log.warning("Gemini (agro) ошибка: %s", str(e)[:80])
+    return None
+
+
+async def chat(messages, temperature: float = 0.4, aggro: bool = False) -> str:
+    """Groq (все ключи по кругу) -> Gemini. В агрессивном режиме первым идёт Gemini с ключом GEMINI_KEY_AGRO."""
+    if aggro:
+        result = await _ask_gemini_agro(messages, temperature)
+        if result:
+            return result
+        log.info("Gemini (agro) недоступен, иду обычным путём")
     result = await _ask_groq(messages, temperature)
     if result:
         return result
