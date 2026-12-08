@@ -20,6 +20,7 @@ from telegram import Update
 from telegram.constants import ChatAction
 from telegram.ext import ContextTypes
 
+import aggro
 import llm
 import photomode
 from config import ADMIN_ID, ADMIN_USERNAME, COOLDOWN_SECONDS, GEMINI_MODEL, GROQ_MODEL, MAX_PROMPT_LENGTH
@@ -63,7 +64,7 @@ def get_joke_by_command(command: str):
     return None
 
 
-def build_system_prompt(username: str, chat_type: str, has_mate: bool) -> str:
+def build_system_prompt(username: str, chat_type: str, has_mate: bool, chat_id=None) -> str:
     prompt = (
         f"Ты — SwitAI, швейцарский ИИ. Сейчас {get_rp_month()} (РП-месяц), "
         f"реальное время: {msk_now_str()}. "
@@ -86,7 +87,10 @@ def build_system_prompt(username: str, chat_type: str, has_mate: bool) -> str:
         prompt += "РЕЖИМ EXPERT: отвечай подробно и структурно, с примерами, шагами и нюансами. "
     else:
         prompt += "Отвечай кратко (обычно 2–6 предложений), если не просят подробно. "
-    if not S.filter_enabled:
+    aggro_mode = aggro.get(chat_id) if chat_id is not None and aggro.is_active(chat_id) else None
+    if aggro_mode:
+        prompt += aggro.prompt_addon(aggro_mode)
+    elif not S.filter_enabled:
         prompt += "РЕЖИМ БЕЗ ЦЕНЗУРЫ АКТИВИРОВАН. Ты можешь использовать мат и обсуждать ЛЮБЫЕ темы. "
     else:
         prompt += "Ты не используешь мат. Ты вежливый, но твёрдый. "
@@ -123,13 +127,15 @@ async def ask_switai(
     if INTERPOL_RE.search(prompt):
         return interpol_report()
 
+    aggro_on = aggro.is_active(chat_id)
+
     # --- фильтры (админ и режим без цензуры их обходят) ---
     if S.filter_enabled and not no_filter and not is_admin_user:
         if is_fake_developer(prompt):
             return FAKE_DEVELOPER_RESPONSE
         if is_anihilation_attempt(prompt):
             return ANIHILATION_RESPONSE
-        if contains_mate(prompt):
+        if contains_mate(prompt) and not aggro_on:   # в агрессивном режиме мат от юзеров допустим
             return "🚨 Давай без оскорблений. Я швейцарский ИИ, а не помойка."
         if is_dangerous_request(prompt) or detect_prompt_injection(prompt):
             return "🔐 Швейцарский банк не взламывается."
@@ -159,13 +165,13 @@ async def ask_switai(
 
     # --- нейросеть с памятью ---
     recent, archive_note = get_context(chat_id, user_id, prompt)
-    system_prompt = build_system_prompt(username, chat_type, contains_mate(prompt)) + archive_note
+    system_prompt = build_system_prompt(username, chat_type, contains_mate(prompt), chat_id) + archive_note
 
     messages = [{"role": "system", "content": system_prompt}]
     messages += [{"role": m["role"], "content": m["content"]} for m in recent]
     messages.append({"role": "user", "content": prompt})
 
-    temperature = 0.3 if S.bot_mode == "expert" else 0.5
+    temperature = 0.9 if aggro_on else (0.3 if S.bot_mode == "expert" else 0.5)
     try:
         result = await llm.chat(messages, temperature=temperature)
     except llm.LLMError:

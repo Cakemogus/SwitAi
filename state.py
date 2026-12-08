@@ -21,7 +21,7 @@ STATE_FILE = os.path.join(DATA_DIR, "state.json")
 
 _PERSISTED = (
     "bans", "mutes", "warns", "interpol", "known_users",
-    "filter_enabled", "bot_stopped", "bot_mode", "pvp_disabled", "photo_chats",
+    "filter_enabled", "bot_stopped", "bot_mode", "pvp_disabled", "photo_chats", "aggro",
 )
 _SETS = ("pvp_disabled", "photo_chats")
 
@@ -39,6 +39,7 @@ class State:
         self.bot_stopped = False
         self.bot_mode = "normal"
         self.pvp_disabled = set()
+        self.aggro = {}            # {str(chat_id): {"swear": bool, "rude": bool}} — агрессивный режим
         self.photo_chats = set()   # чаты, где включён режим «общение фотками»
         # --- только в памяти ---
         self.admin_mode = set()   # chat_id, где админ включил /menu
