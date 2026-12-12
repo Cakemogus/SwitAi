@@ -22,9 +22,10 @@ from telegram.ext import ContextTypes
 
 import aggro
 import llm
+import personas
 import photomode
 from config import ADMIN_ID, ADMIN_USERNAME, COOLDOWN_SECONDS, GEMINI_MODEL, GROQ_MODEL, MAX_PROMPT_LENGTH
-from history import add_to_history, get_context
+from history import add_chat_appeal, add_to_history, format_chat_note, get_chat_appeals, get_context
 from jokes import DARK_JOKES, SWISS_EASTER_EGGS
 from state import S
 from triggers import (
@@ -87,6 +88,8 @@ def build_system_prompt(username: str, chat_type: str, has_mate: bool, chat_id=N
         prompt += "РЕЖИМ EXPERT: отвечай подробно и структурно, с примерами, шагами и нюансами. "
     else:
         prompt += "Отвечай кратко (обычно 2–6 предложений), если не просят подробно. "
+    if chat_id is not None:
+        prompt += personas.prompt_addon(chat_id)
     aggro_mode = aggro.get(chat_id) if chat_id is not None and aggro.is_active(chat_id) else None
     if aggro_mode:
         prompt += aggro.prompt_addon(aggro_mode)
@@ -112,7 +115,7 @@ def interpol_report() -> str:
 # ОСНОВНАЯ ФУНКЦИЯ ОТВЕТА
 # =====================================================================
 
-async def ask_switai(
+async def _ask_switai_core(
     chat_id: int,
     user_id: int,
     prompt: str,
@@ -165,13 +168,14 @@ async def ask_switai(
 
     # --- нейросеть с памятью ---
     recent, archive_note = get_context(chat_id, user_id, prompt)
-    system_prompt = build_system_prompt(username, chat_type, contains_mate(prompt), chat_id) + archive_note
+    chat_note = format_chat_note(get_chat_appeals(chat_id)) if chat_type != "private" else ""
+    system_prompt = build_system_prompt(username, chat_type, contains_mate(prompt), chat_id) + archive_note + chat_note
 
     messages = [{"role": "system", "content": system_prompt}]
     messages += [{"role": m["role"], "content": m["content"]} for m in recent]
     messages.append({"role": "user", "content": prompt})
 
-    temperature = 0.9 if aggro_on else (0.3 if S.bot_mode == "expert" else 0.5)
+    temperature = 1.0 if aggro_on else (0.3 if S.bot_mode == "expert" else 0.5)
     try:
         result = await llm.chat(messages, temperature=temperature, aggro=aggro_on)
     except llm.LLMError:
@@ -185,6 +189,25 @@ async def ask_switai(
     add_to_history(chat_id, user_id, "user", prompt)
     add_to_history(chat_id, user_id, "assistant", result)
     return result
+
+
+async def ask_switai(
+    chat_id: int,
+    user_id: int,
+    prompt: str,
+    task_type: str = "general",
+    no_filter: bool = False,
+    username: str = "Неизвестный",
+    is_admin_user: bool = False,
+    chat_type: str = "private",
+) -> str:
+    """Отвечает и запоминает обращение в общий журнал чата (последние 25 от всех)."""
+    reply = await _ask_switai_core(
+        chat_id, user_id, prompt, task_type, no_filter, username, is_admin_user, chat_type
+    )
+    if chat_type != "private" and reply and not reply.startswith("❌"):
+        add_chat_appeal(chat_id, username, prompt, reply)
+    return reply
 
 
 # =====================================================================

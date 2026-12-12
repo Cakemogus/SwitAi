@@ -19,6 +19,7 @@ from telegram.constants import ParseMode
 from telegram.ext import ContextTypes
 
 import aggro
+import personas
 import history as hist
 from config import ADMIN_ID, ADMIN_USERNAME, saved_chats, save_saved_chats
 from state import S
@@ -201,6 +202,7 @@ async def menu_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/stoppvp · /startpvp\n"
         "/photomode on|off — режим «общение только фотками»\n"
         "/aggro — панель агрессивного режима (мат / хамство)\n"
+        "/persona — характер бота (цундере, яндере, добрый, заучка…)\n"
         "/exit_admin — выйти",
     )
 
@@ -596,6 +598,12 @@ async def photomode_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 @admin_only
 async def aggro_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text, kb = aggro.panel(update.effective_message.chat.id)
+    await update.effective_message.reply_text(text, parse_mode=ParseMode.HTML, reply_markup=kb)
+
+
+@admin_only
+async def persona_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    text, kb = personas.panel(update.effective_message.chat.id)
     await update.effective_message.reply_text(text, parse_mode=ParseMode.HTML, reply_markup=kb)
 
 

@@ -87,6 +87,44 @@ def clear_user_history(chat_id, user_id):
             _flush()
 
 
+# === ОБЩИЕ ОБРАЩЕНИЯ К БОТУ В ЧАТЕ (последние 25 от ВСЕХ людей) ===
+CHAT_APPEALS_LIMIT = 25
+
+
+def _chat_key(chat_id):
+    return f"chat:{chat_id}"
+
+
+def add_chat_appeal(chat_id, name, text, reply):
+    with _lock:
+        items = _load().setdefault(_chat_key(chat_id), [])
+        items.append({
+            "name": (name or "Аноним")[:40],
+            "text": (text or "")[:300],
+            "reply": (reply or "")[:200],
+            "timestamp": datetime.now().isoformat(timespec="seconds"),
+        })
+        if len(items) > CHAT_APPEALS_LIMIT:
+            del items[: len(items) - CHAT_APPEALS_LIMIT]
+        _flush()
+
+
+def get_chat_appeals(chat_id, limit=CHAT_APPEALS_LIMIT):
+    with _lock:
+        return list(_load().get(_chat_key(chat_id), [])[-limit:])
+
+
+def format_chat_note(appeals) -> str:
+    if not appeals:
+        return ""
+    lines = [f"- {a['name']}: {a['text']} → ты ответил: {a['reply']}" for a in appeals]
+    return (
+        f"\n\nПоследние обращения к тебе от ВСЕХ участников этого чата (до {CHAT_APPEALS_LIMIT}, от старых к новым). "
+        "Помни, кто что писал и что ты отвечал, можешь ссылаться на это по именам, если уместно:\n"
+        + "\n".join(lines)
+    )
+
+
 def clear_chat_history(chat_id) -> int:
     """Чистит память ВСЕХ пользователей в этом чате. Возвращает, сколько записей удалено."""
     with _lock:
@@ -95,7 +133,8 @@ def clear_chat_history(chat_id) -> int:
         keys = [k for k in data if k.startswith(prefix)]
         for k in keys:
             del data[k]
-        if keys:
+        shared = data.pop(_chat_key(chat_id), None) is not None   # общий журнал обращений тоже чистим
+        if keys or shared:
             _flush()
         return len(keys)
 

@@ -14,6 +14,7 @@ from telegram.ext import Application, CallbackQueryHandler, CommandHandler, Mess
 
 import aggro
 import commands as c
+import personas
 import llm
 from config import BOT_TOKEN, GROQ_API_KEYS, GEMINI_API_KEY
 from handlers import handle_message
@@ -86,7 +87,7 @@ COMMANDS = {
     "savechat": c.save_chat_command, "saychat": c.say_chat_command,
     "listchats": c.list_chats_command, "removechat": c.remove_chat_command,
     "stoppvp": c.stop_pvp_command, "startpvp": c.start_pvp_command,
-    "photomode": c.photomode_command, "aggro": c.aggro_command,
+    "photomode": c.photomode_command, "aggro": c.aggro_command, "persona": c.persona_command,
 }
 
 
@@ -113,6 +114,7 @@ def main():
         app.add_handler(CommandHandler(name, fn))
 
     app.add_handler(CallbackQueryHandler(aggro.aggro_callback, pattern=r"^aggro:"))
+    app.add_handler(CallbackQueryHandler(personas.persona_callback, pattern=r"^persona:"))
 
     # текст и фото (раньше фото сюда не доходили)
     app.add_handler(MessageHandler((filters.TEXT | filters.PHOTO) & ~filters.COMMAND, handle_message))
