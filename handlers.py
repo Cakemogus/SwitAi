@@ -93,6 +93,8 @@ def build_system_prompt(username: str, chat_type: str, has_mate: bool, chat_id=N
     aggro_mode = aggro.get(chat_id) if chat_id is not None and aggro.is_active(chat_id) else None
     if aggro_mode:
         prompt += aggro.prompt_addon(aggro_mode)
+    elif chat_id is not None and personas.get(chat_id):
+        pass   # в характере тон задаёт сама роль: никакого «я вежливый, не матерись»
     elif not S.filter_enabled:
         prompt += "РЕЖИМ БЕЗ ЦЕНЗУРЫ АКТИВИРОВАН. Ты можешь использовать мат и обсуждать ЛЮБЫЕ темы. "
     else:
@@ -131,6 +133,7 @@ async def _ask_switai_core(
         return interpol_report()
 
     aggro_on = aggro.is_active(chat_id)
+    persona_on = bool(personas.get(chat_id))
 
     # --- фильтры (админ и режим без цензуры их обходят) ---
     if S.filter_enabled and not no_filter and not is_admin_user:
@@ -138,7 +141,7 @@ async def _ask_switai_core(
             return FAKE_DEVELOPER_RESPONSE
         if is_anihilation_attempt(prompt):
             return ANIHILATION_RESPONSE
-        if contains_mate(prompt) and not aggro_on:   # в агрессивном режиме мат от юзеров допустим
+        if contains_mate(prompt) and not aggro_on and not persona_on:   # в агро-режиме и в ролях мат от юзеров допустим
             return "🚨 Давай без оскорблений. Я швейцарский ИИ, а не помойка."
         if is_dangerous_request(prompt) or detect_prompt_injection(prompt):
             return "🔐 Швейцарский банк не взламывается."
@@ -175,7 +178,7 @@ async def _ask_switai_core(
     messages += [{"role": m["role"], "content": m["content"]} for m in recent]
     messages.append({"role": "user", "content": prompt})
 
-    temperature = 1.0 if aggro_on else (0.3 if S.bot_mode == "expert" else 0.5)
+    temperature = 1.0 if aggro_on else (0.85 if persona_on else (0.3 if S.bot_mode == "expert" else 0.5))
     try:
         result = await llm.chat(messages, temperature=temperature, aggro=aggro_on)
     except llm.LLMError:
